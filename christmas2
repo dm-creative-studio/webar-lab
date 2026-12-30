@@ -1,1 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Christmas Snapshot AR</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0e141b;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    #hud {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 24px;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    #greeting-banner {
+      max-width: 92vw;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: rgba(15, 23, 34, 0.88);
+      color: #ffffff;
+      font-size: 15px;
+      line-height: 1.35;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    #play-game-btn {
+      pointer-events: auto;
+      display: none;
+      padding: 12px 22px;
+      border-radius: 999px;
+      background: #c62828;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    #status-pill {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 34, 0.75);
+      color: #e6edf5;
+      font-size: 12px;
+      letter-spacing: 0.2px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="status-pill">Point camera at card</div>
+
+  <div id="hud">
+    <div id="greeting-banner"></div>
+    <a id="play-game-btn" href="#" rel="noopener">Play Musical Snowman</a>
+  </div>
+
+  <a-scene
+    id="ar-scene"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true, alpha: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-assets>
+      <!-- Replace filenames if your overlays live in a subfolder like ./assets/ -->
+      <img id="bike-overlay" src="./bike_sheet.png" crossorigin="anonymous" />
+      <img id="chatter-overlay" src="./chatter_overlay.png" crossorigin="anonymous" />
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- Target 0: Bike Snowman (Outside) -->
+    <a-entity id="bike-target" mindar-image-target="targetIndex: 0">
+      <a-plane
+        src="#bike-overlay"
+        position="0 0 0.02"
+        width="1"
+        height="0.7"
+        material="transparent: true; alphaTest: 0.5; side: double;"
+      ></a-plane>
+    </a-entity>
+
+    <!-- Target 1: Chattering Snowman (Inside) -->
+    <a-entity id="chatter-target" mindar-image-target="targetIndex: 1">
+      <a-plane
+        src="#chatter-overlay"
+        position="0 0 0.02"
+        width="1"
+        height="0.7"
+        material="transparent: true; alphaTest: 0.5; side: double;"
+      ></a-plane>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const targetParam = params.get("target") === "1" ? "1" : "0";
+      const to = (params.get("to") || "").trim();
+      const msg = (params.get("msg") || "Merry Christmas!").trim();
+      const outcome = (params.get("outcome") || "anim").trim();
+
+      const mindFile = targetParam === "1"
+        ? "./chatter_targets.mind"
+        : "./card-targets.mind";
+
+      const scene = document.getElementById("ar-scene");
+      const statusPill = document.getElementById("status-pill");
+      const hud = document.getElementById("hud");
+      const banner = document.getElementById("greeting-banner");
+      const gameBtn = document.getElementById("play-game-btn");
+
+      const bikeEntity = document.getElementById("bike-target");
+      const chatterEntity = document.getElementById("chatter-target");
+
+      // Configure MindAR before initialization so the right .mind file loads
+      scene.setAttribute(
+        "mindar-image",
+        `imageTargetSrc: ${mindFile}; maxTrack: 1; filterMinCF: 0.0001; filterBeta: 0.001;`
+      );
+
+      // Show only the selected target's overlay
+      bikeEntity.setAttribute("visible", targetParam === "0");
+      chatterEntity.setAttribute("visible", targetParam === "1");
+
+      banner.textContent = to ? `For ${to}: ${msg}` : msg;
+
+      if (outcome === "game") {
+        const gameUrl = new URL("https://dm-creative-studio.github.io/snowman-game/");
+        if (to) gameUrl.searchParams.set("player", to);
+        gameBtn.href = gameUrl.toString();
+        gameBtn.style.display = "inline-block";
+      }
+
+      const activeEntity = targetParam === "1" ? chatterEntity : bikeEntity;
+      const label = targetParam === "1" ? "inside card" : "front card";
+
+      activeEntity.addEventListener("targetFound", () => {
+        statusPill.textContent = `Locked onto ${label}`;
+        hud.style.display = "flex";
+      });
+
+      activeEntity.addEventListener("targetLost", () => {
+        statusPill.textContent = `Point camera at ${label}`;
+        hud.style.display = "none";
+      });
+
+      scene.addEventListener("arError", () => {
+        statusPill.textContent = "Camera or AR load error — check HTTPS/permissions";
+      });
+    })();
+  </script>
+</body>
+</html>
 
