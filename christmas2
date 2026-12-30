@@ -89,7 +89,7 @@
     <a-assets>
       <!-- Replace filenames if your overlays live in a subfolder like ./assets/ -->
       <img id="bike-overlay" src="./bike_sheet.png" crossorigin="anonymous" />
-      <img id="chatter-overlay" src="./chatter_overlay.png" crossorigin="anonymous" />
+      <img id="chatter-overlay" src="./chatter_mouth.png" crossorigin="anonymous" />
     </a-assets>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
