@@ -96,13 +96,14 @@
 
     <!-- Target 0: Bike Snowman (Outside) -->
     <a-entity id="bike-target" mindar-image-target="targetIndex: 0">
-      <a-plane
+      <a-plane>
         src="#bike-overlay"
         position="0 0 0.02"
         width="1"
         height="0.7"
         material="transparent: true; alphaTest: 0.5; side: double;"
-      ></a-plane>
+        sprite-anim="cols: 5; rows: 4; frames: 19; fps: 10;"
+      </a-plane>
     </a-entity>
 
     <!-- Target 1: Chattering Snowman (Inside) -->
@@ -175,6 +176,65 @@
       });
     })();
   </script>
+
+  <script>
+  AFRAME.registerComponent("sprite-anim", {
+    schema: {
+      cols: { type: "int", default: 5 },
+      rows: { type: "int", default: 4 },
+      frames: { type: "int", default: 19 }, // set to exact frame count
+      fps: { type: "number", default: 10 },
+      loop: { type: "boolean", default: true }
+    },
+    init() {
+      this.frame = 0;
+      this.elapsed = 0;
+      this.tex = null;
+
+      const applyTex = () => {
+        const mesh = this.el.getObject3D("mesh");
+        const map = mesh && mesh.material && mesh.material.map;
+        if (!map) return false;
+
+        this.tex = map;
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(1 / this.data.cols, 1 / this.data.rows);
+        this.setFrame(0);
+        return true;
+      };
+
+      if (!applyTex()) {
+        this.el.addEventListener("materialtextureloaded", applyTex, { once: true });
+      }
+    },
+    setFrame(i) {
+      if (!this.tex) return;
+      const { cols, rows } = this.data;
+      const col = i % cols;
+      const rowFromTop = Math.floor(i / cols);
+      const rowFromBottom = rows - 1 - rowFromTop; // UV y=0 is bottom
+
+      this.tex.offset.set(col / cols, rowFromBottom / rows);
+    },
+    tick(time, timeDelta) {
+      if (!this.tex) return;
+      const interval = 1000 / this.data.fps;
+      this.elapsed += timeDelta;
+      if (this.elapsed < interval) return;
+      this.elapsed %= interval;
+
+      const next = this.frame + 1;
+      if (next >= this.data.frames) {
+        if (!this.data.loop) return;
+        this.frame = 0;
+      } else {
+        this.frame = next;
+      }
+      this.setFrame(this.frame);
+    }
+  });
+</script>
 </body>
 </html>
 
