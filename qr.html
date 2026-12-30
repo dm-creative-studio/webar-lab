@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clean QR Code Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f4f6f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #1a202c;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+    p.sub {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: #4a5568;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input[type="url"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .row > button, .downloads > button {
+      flex: 1;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #c62828;
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1a202c;
+    }
+    #preview-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: 1px dashed #cbd5e0;
+      border-radius: 12px;
+      padding: 20px;
+      min-height: 240px;
+      margin-bottom: 16px;
+    }
+    #preview-box img {
+      max-width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+    }
+    .downloads {
+      display: flex;
+      gap: 10px;
+    }
+    .hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #718096;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Clean QR Generator</h1>
+    <p class="sub">Logo-free, print-ready QR codes with built-in quiet zone.</p>
+
+    <label for="url-input">Target URL</label>
+    <input
+      id="url-input"
+      type="url"
+      value="https://dm-creative-studio.github.io/webar-lab/christmas2.html?target=0"
+      placeholder="https://..."
+    />
+
+    <div class="row">
+      <button class="btn-primary" id="generate-btn" type="button">Generate QR</button>
+    </div>
+
+    <div id="preview-box"></div>
+
+    <div class="downloads">
+      <button class="btn-secondary" id="dl-png" type="button">Download PNG</button>
+      <button class="btn-secondary" id="dl-svg" type="button">Download SVG</button>
+    </div>
+
+    <p class="hint">Tip: Use SVG for Affinity/Illustrator/Photoshop, or PNG for quick inkjet tests.</p>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById("url-input");
+    const previewBox = document.getElementById("preview-box");
+    let currentQr = null;
+
+    function buildQr() {
+      const url = urlInput.value.trim();
+      if (!url) return;
+
+      const qr = qrcode(0, "M"); // Auto size, Medium error correction
+      qr.addData(url);
+      qr.make();
+      currentQr = qr;
+
+      // cellSize=8, margin=16 keeps a generous white quiet zone for inkjet printing
+      previewBox.innerHTML = qr.createImgTag(8, 16, "QR Code");
+    }
+
+    document.getElementById("generate-btn").addEventListener("click", buildQr);
+    urlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") buildQr();
+    });
+
+    document.getElementById("dl-png").addEventListener("click", () => {
+      if (!currentQr) return;
+      const cellSize = 12;
+      const margin = 48;
+      const count = currentQr.getModuleCount();
+      const size = count * cellSize + margin * 2;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = "#000000";
+
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (currentQr.isDark(r, c)) {
+            ctx.fillRect(margin + c * cellSize, margin + r * cellSize, cellSize, cellSize);
+          }
+        }
+      }
+
+      const link = document.createElement("a");
+      link.download = "webar-qr.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    document.getElementById("dl-svg").addEventListener("click", () => {
+      if (!currentQr) return;
+      const svgMarkup = currentQr.createSvgTag(8, 16);
+      const blob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+      link.download = "webar-qr.svg";
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Render default on load
+    buildQr();
+  </script>
+</body>
+</html>
