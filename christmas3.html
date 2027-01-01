@@ -1,1 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>MindAR Dual Target Sprite Animation</title>
 
+  <!-- A-Frame & MindAR Libraries -->
+  <script src="https://aframe.io"></script>
+  <script src="https://jsdelivr.net"></script>
+
+  <script>
+    // Custom Sprite Sheet Animation Component + Texture Sharpness Optimizer
+    AFRAME.registerComponent('sprite-anim', {
+      schema: {
+        cols: { type: 'int', default: 5 },
+        rows: { type: 'int', default: 4 },
+        frames: { type: 'int', default: 19 },
+        fps: { type: 'number', default: 10 }
+      },
+      init: function () {
+        this.currentFrame = 0;
+        this.elapsed = 0;
+        this.texture = null;
+
+        this.el.addEventListener('materialtextureloaded', () => {
+          const mesh = this.el.getObject3D('mesh');
+          if (!mesh || !mesh.material || !mesh.material.map) return;
+
+          this.texture = mesh.material.map;
+
+          // Sharpen hand-drawn ink lines & preserve watercolor colors
+          this.texture.generateMipmaps = false;
+          this.texture.minFilter = THREE.LinearFilter;
+          this.texture.magFilter = THREE.LinearFilter;
+          this.texture.colorSpace = THREE.SRGBColorSpace;
+          this.texture.anisotropy = 16;
+
+          this.texture.repeat.set(1 / this.data.cols, 1 / this.data.rows);
+          this.updateFrame(0);
+          this.texture.needsUpdate = true;
+        });
+      },
+      updateFrame: function (frameIndex) {
+        if (!this.texture) return;
+        const col = frameIndex % this.data.cols;
+        const row = Math.floor(frameIndex / this.data.cols);
+        this.texture.offset.x = col / this.data.cols;
+        this.texture.offset.y = 1 - (row + 1) / this.data.rows;
+      },
+      tick: function (time, delta) {
+        if (!this.texture) return;
+        this.elapsed += delta;
+        const interval = 1000 / this.data.fps;
+
+        if (this.elapsed >= interval) {
+          this.elapsed %= interval;
+          this.currentFrame = (this.currentFrame + 1) % this.data.frames;
+          this.updateFrame(this.currentFrame);
+        }
+      }
+    });
+  </script>
+
+  <style>
+    body { margin: 0; overflow: hidden; }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================== -->
+  <!-- 1. MINDAR SOURCE: Replace './targets.mind' with your combined file -->
+  <!-- ===================================================================== -->
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true; antialias: true; precision: high;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <!-- =================================================================== -->
+    <!-- 2. SPRITE SHEET SOURCES: Replace with your two PNG sprite sheets -->
+    <!-- =================================================================== -->
+    <a-assets>
+      <img id="sheet-target-0" src="./bike_sheet.png" crossorigin="anonymous" />
+      <img id="sheet-target-1" src="./chatter_sheet.png" crossorigin="anonymous" />
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- =================================================================== -->
+    <!-- 3. TARGET 0 (First image uploaded to MindAR compiler) -->
+    <!-- Adjust 'height' (imageHeight / imageWidth) and 'cols/rows/frames' -->
+    <!-- =================================================================== -->
+    
+      <a-plane
+        src="#sheet-target-0"
+        position="0 0 0.02"
+        width="1"
+        height="0.754"
+        material="shader: flat; transparent: true; alphaTest: 0; depthWrite: false; side: double;"
+        sprite-anim="cols: 5; rows: 4; frames: 19; fps: 10;">
+      </a-plane>
+    
+
+    <!-- =================================================================== -->
+    <!-- 4. TARGET 1 (Second image uploaded to MindAR compiler) -->
+    <!-- Adjust 'height' (imageHeight / imageWidth) and 'cols/rows/frames' -->
+    <!-- =================================================================== -->
+    
+      <a-plane
+        src="#sheet-target-1"
+        position="0 0 0.02"
+        width="1"
+        height="0.754"
+        material="shader: flat; transparent: true; alphaTest: 0; depthWrite: false; side: double;"
+        sprite-anim="cols: 5; rows: 4; frames: 19; fps: 10;">
+      </a-plane>
+    
+
+  </a-scene>
+
+</body>
+</html>
