@@ -9,7 +9,7 @@
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 
-  <script>
+ <script>
     AFRAME.registerComponent('sprite-anim', {
       schema: {
         cols: { type: 'int', default: 5 },
@@ -22,21 +22,25 @@
         this.elapsed = 0;
         this.texture = null;
 
-        this.el.addEventListener('materialtextureloaded', () => {
-          const mesh = this.el.getObject3D('mesh');
-          if (!mesh || !mesh.material || !mesh.material.map) return;
+        this.setupTexture = this.setupTexture.bind(this);
+        this.el.addEventListener('materialtextureloaded', this.setupTexture);
+        this.setupTexture();
+      },
+      setupTexture: function () {
+        if (this.texture) return;
+        const mesh = this.el.getObject3D('mesh');
+        if (!mesh || !mesh.material || !mesh.material.map) return;
 
-          this.texture = mesh.material.map;
-          this.texture.generateMipmaps = false;
-          this.texture.minFilter = THREE.LinearFilter;
-          this.texture.magFilter = THREE.LinearFilter;
-          this.texture.colorSpace = THREE.SRGBColorSpace;
-          this.texture.anisotropy = 16;
+        this.texture = mesh.material.map;
+        this.texture.generateMipmaps = false;
+        this.texture.minFilter = THREE.LinearFilter;
+        this.texture.magFilter = THREE.LinearFilter;
+        this.texture.colorSpace = THREE.SRGBColorSpace;
+        this.texture.anisotropy = 16;
 
-          this.texture.repeat.set(1 / this.data.cols, 1 / this.data.rows);
-          this.updateFrame(0);
-          this.texture.needsUpdate = true;
-        });
+        this.texture.repeat.set(1 / this.data.cols, 1 / this.data.rows);
+        this.updateFrame(0);
+        this.texture.needsUpdate = true;
       },
       updateFrame: function (frameIndex) {
         if (!this.texture) return;
@@ -46,7 +50,10 @@
         this.texture.offset.y = 1 - (row + 1) / this.data.rows;
       },
       tick: function (time, delta) {
-        if (!this.texture) return;
+        if (!this.texture) {
+          this.setupTexture();
+          return;
+        }
         this.elapsed += delta;
         const interval = 1000 / this.data.fps;
 
